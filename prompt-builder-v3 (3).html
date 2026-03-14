@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Prompt Builder v3</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:       #080808;
+  --bg2:      #0f0f0f;
+  --bg3:      #161616;
+  --bg4:      #1e1e1e;
+  --border:   #222;
+  --border2:  #333;
+  --text:     #e8e8e0;
+  --muted:    #555;
+  --muted2:   #3a3a3a;
+  --amber:    #f0a500;
+  --amber2:   #ffc940;
+  --green:    #4caf7d;
+  --red:      #e05252;
+  --blue:     #5b9bd5;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  font-family: 'Barlow', sans-serif;
+  color: var(--text);
+  min-height: 100vh;
+}
+
+/* grain */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 999;
+}
+
+.layout { display: grid; grid-template-columns: 1fr 400px; min-height: 100vh; }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+
+/* ── LEFT PANEL ── */
+.left {
+  border-right: 1px solid var(--border);
+  overflow-y: auto; max-height: 100vh;
+  scrollbar-width: thin; scrollbar-color: var(--border2) transparent;
+}
+
+.top-bar {
+  position: sticky; top: 0; z-index: 10;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  padding: 20px 28px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.logo {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 22px; letter-spacing: 3px; color: var(--amber);
+}
+.logo span { color: var(--muted); font-size: 14px; letter-spacing: 2px; }
+.progress-wrap { display: flex; align-items: center; gap: 12px; }
+.progress-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px; color: var(--muted);
+}
+.progress-dots { display: flex; gap: 4px; }
+.pdot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--border2); transition: background 0.2s;
+}
+.pdot.filled { background: var(--amber); }
+
+.sections-wrap { padding: 24px 28px 60px; }
+
+/* Section */
+.sec { margin-bottom: 28px; }
+.sec-head {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 12px; cursor: pointer; user-select: none;
+}
+.sec-num {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 13px; letter-spacing: 2px;
+  color: var(--amber); min-width: 24px;
+}
+.sec-title {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px; letter-spacing: 3px;
+  text-transform: uppercase; color: var(--muted);
+  flex: 1;
+}
+.sec-badge {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px; padding: 2px 7px;
+  border-radius: 3px; border: 1px solid var(--border2);
+  color: var(--green); border-color: var(--green);
+  display: none;
+}
+.sec-badge.show { display: block; }
+.sec-toggle {
+  font-size: 10px; color: var(--muted2);
+  transition: transform 0.2s;
+}
+.sec.collapsed .sec-toggle { transform: rotate(-90deg); }
+
+.chips-wrap {
+  display: flex; flex-wrap: wrap; gap: 7px;
+  overflow: hidden; transition: max-height 0.3s ease;
+}
+.sec.collapsed .chips-wrap { max-height: 0; }
+
+/* Chip */
+.chip {
+  position: relative;
+  padding: 7px 13px;
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  background: var(--bg2);
+  color: var(--muted);
+  font-family: 'Barlow', sans-serif;
+  font-size: 12px; font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: flex; align-items: center; gap: 6px;
+}
+.chip:hover { border-color: var(--border2); color: var(--text); background: var(--bg3); }
+.chip.active {
+  border-color: var(--amber);
+  color: var(--amber);
+  background: rgba(240,165,0,0.08);
+}
+.chip-trigger {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 8px; color: var(--muted2);
+  transition: color 0.15s;
+}
+.chip.active .chip-trigger { color: rgba(240,165,0,0.5); }
+.chip:hover .chip-trigger { color: var(--muted); }
+
+/* Special: fabric section */
+.fabric-chip.active { border-color: var(--blue); color: var(--blue); background: rgba(91,155,213,0.08); }
+.fabric-chip.active .chip-trigger { color: rgba(91,155,213,0.4); }
+
+/* Conflict warning */
+.conflict-box {
+  display: none;
+  background: rgba(224,82,82,0.08);
+  border: 1px solid rgba(224,82,82,0.3);
+  border-radius: 6px; padding: 10px 14px;
+  margin-bottom: 20px;
+}
+.conflict-box.show { display: block; }
+.conflict-title {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px; color: var(--red);
+  letter-spacing: 2px; text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.conflict-item {
+  font-size: 12px; color: rgba(224,82,82,0.8);
+  padding: 2px 0; line-height: 1.5;
+}
+.conflict-item::before { content: "⚠ "; }
+
+/* Clear btn */
+.clear-btn {
+  background: none; border: 1px solid var(--border2);
+  border-radius: 4px; padding: 6px 14px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px; color: var(--muted); cursor: pointer;
+  transition: all 0.15s; letter-spacing: 1px;
+}
+.clear-btn:hover { border-color: var(--red); color: var(--red); }
+
+/* ── RIGHT PANEL ── */
+.right {
+  background: var(--bg2);
+  position: sticky; top: 0;
+  height: 100vh; overflow-y: auto;
+  scrollbar-width: thin; scrollbar-color: var(--border2) transparent;
+  display: flex; flex-direction: column;
+}
+
+.right-top {
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  flex-shrink: 0;
+}
+.right-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 16px; letter-spacing: 3px; color: var(--text);
+}
+.word-count {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px; color: var(--muted);
+}
+.word-count.ok { color: var(--green); }
+.word-count.over { color: var(--red); }
+
+.prompts-wrap { padding: 16px 22px; flex: 1; }
+
+/* Prompt tab nav */
+.tab-nav {
+  display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap;
+}
+.tab-btn {
+  padding: 5px 11px;
+  border: 1px solid var(--border2);
+  border-radius: 3px;
+  background: none;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px; letter-spacing: 1px;
+  color: var(--muted); cursor: pointer;
+  transition: all 0.15s; text-transform: uppercase;
+}
+.tab-btn.active {
+  border-color: var(--amber); color: var(--amber);
+  background: rgba(240,165,0,0.08);
+}
+
+/* Prompt display */
+.prompt-display {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 6px; padding: 16px;
+  min-height: 180px; margin-bottom: 12px;
+}
+.prompt-text {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11.5px; line-height: 1.9;
+  color: var(--text);
+}
+.prompt-text .ph {
+  color: var(--muted2); font-style: italic;
+}
+.prompt-text .hi { color: var(--amber2); }
+
+/* Angle tag */
+.angle-tag {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px; letter-spacing: 2px;
+  color: var(--muted); text-transform: uppercase;
+  margin-bottom: 8px; display: flex; align-items: center; gap: 8px;
+}
+.angle-tag::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+/* Copy buttons */
+.copy-row { display: flex; gap: 8px; }
+.copy-one {
+  flex: 1; padding: 11px;
+  background: none; border: 1px solid var(--amber);
+  border-radius: 4px; color: var(--amber);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+  cursor: pointer; transition: all 0.15s;
+}
+.copy-one:hover { background: rgba(240,165,0,0.1); }
+.copy-one.copied { border-color: var(--green); color: var(--green); background: rgba(76,175,125,0.08); }
+.copy-all {
+  flex: 1; padding: 11px;
+  background: var(--amber); border: 1px solid var(--amber);
+  border-radius: 4px; color: #000;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase;
+  cursor: pointer; transition: all 0.15s;
+}
+.copy-all:hover { background: var(--amber2); border-color: var(--amber2); }
+.copy-all.copied { background: var(--green); border-color: var(--green); }
+.copy-all:disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* Empty state */
+.empty-state {
+  text-align: center; padding: 48px 20px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px; color: var(--muted2);
+  line-height: 2;
+}
+.empty-icon { font-size: 28px; margin-bottom: 12px; opacity: 0.4; }
+
+/* Bottom bar */
+.right-bottom {
+  padding: 14px 22px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.filled-summary {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px; color: var(--muted);
+  margin-bottom: 10px; text-align: center;
+}
+.filled-bar-bg {
+  height: 2px; background: var(--border);
+  border-radius: 2px; overflow: hidden;
+}
+.filled-bar {
+  height: 100%; background: var(--amber);
+  border-radius: 2px; transition: width 0.3s;
+  width: 0%;
+}
+
+/* product input */
+.product-wrap {
+  margin-bottom: 24px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+.product-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px; letter-spacing: 3px; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 6px;
+  display: flex; align-items: center; gap: 8px;
+}
+.product-label .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); flex-shrink: 0; }
+.product-input {
+  width: 100%;
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 6px; padding: 10px 14px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px; color: var(--text);
+  outline: none; transition: border-color 0.15s;
+}
+.product-input:focus { border-color: var(--amber); }
+.product-input::placeholder { color: var(--muted2); font-style: italic; }
+.product-hint {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px; color: var(--muted2);
+  margin-top: 6px; letter-spacing: 0.5px;
+}
+
+/* presets */
+.presets-wrap {
+  margin-bottom: 24px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+.presets-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px; letter-spacing: 3px; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 10px;
+  display: flex; align-items: center; gap: 8px;
+}
+.presets-label .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--blue); flex-shrink: 0; }
+.preset-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.preset-btn {
+  padding: 9px 12px; text-align: left;
+  border: 1px solid var(--border2); border-radius: 6px;
+  background: var(--bg2); cursor: pointer;
+  transition: all 0.15s;
+}
+.preset-btn:hover { border-color: var(--blue); background: var(--bg3); }
+.preset-btn.active { border-color: var(--blue); background: rgba(91,155,213,0.08); }
+.preset-name {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px; font-weight: 600;
+  color: var(--text); display: block; margin-bottom: 2px;
+}
+.preset-btn.active .preset-name { color: var(--blue); }
+.preset-desc {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px; color: var(--muted);
+  display: block; letter-spacing: 0.3px;
+}
+
+/* format toggle */
+.fmt-row {
+  display: flex; gap: 5px; margin-top: 10px;
+}
+.fmt-btn {
+  flex: 1; padding: 6px 4px; text-align: center;
+  border: 1px solid var(--border2); border-radius: 4px;
+  background: none; cursor: pointer;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px; letter-spacing: 2px;
+  color: var(--muted); text-transform: uppercase;
+  transition: all 0.12s;
+}
+.fmt-btn:hover { color: var(--text); border-color: var(--border2); }
+.fmt-btn.active { border-color: var(--amber); color: var(--amber); background: rgba(240,165,0,0.07); }
+
+/* JSON */
+.json-box {
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 12px; padding: 16px; margin-bottom: 12px;
+  min-height: 180px;
+}
+.json-text {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px; line-height: 1.9;
+  color: #777; white-space: pre-wrap; word-break: break-word;
+}
+.json-text .jk { color: var(--blue); }
+.json-text .jv { color: var(--amber2); }
+.json-text .jp { color: var(--muted2); }
+
+/* variant overrides */
+.override-wrap {
+  margin-top: 12px; padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.override-row { margin-bottom: 10px; }
+.override-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 6px;
+  display: flex; align-items: center; gap: 8px;
+}
+.override-label .ov-key { color: var(--amber); }
+.override-label .ov-reset {
+  margin-left: auto; cursor: pointer;
+  color: var(--muted2); font-size: 8px; letter-spacing: 1px;
+  border: none; background: none; padding: 0;
+  text-transform: uppercase; font-family: 'IBM Plex Mono', monospace;
+  transition: color 0.12s;
+}
+.override-label .ov-reset:hover { color: var(--red); }
+.override-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.ov-chip {
+  padding: 4px 10px;
+  border: 1px solid var(--border2); border-radius: 20px;
+  background: none; cursor: pointer;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px; color: var(--muted);
+  transition: all 0.12s; white-space: nowrap;
+}
+.ov-chip:hover { border-color: var(--amber); color: var(--text); }
+.ov-chip.active { border-color: var(--amber); color: var(--amber); background: rgba(240,165,0,0.08); }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- LEFT: BUILDER -->
+  <div class="left">
+    <div class="top-bar">
+      <div>
+        <div class="logo">PROMPT BUILDER <span>V3</span></div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-dots" id="prog-dots"></div>
+        <div class="progress-label" id="prog-label">0 / 10</div>
+        <button class="clear-btn" onclick="clearAll()">CLEAR</button>
+      </div>
+    </div>
+
+    <div class="sections-wrap">
+
+      <div class="conflict-box" id="conflict-box">
+        <div class="conflict-title">⚡ Vibe Conflict Detected</div>
+        <div id="conflict-list"></div>
+      </div>
+
+      <!-- PRODUCT INPUT -->
+      <div class="product-wrap">
+        <div class="product-label"><span class="dot"></span>Product Description</div>
+        <input class="product-input" id="product-input" type="text" maxlength="120"
+          placeholder='e.g. "oversized olive-green fleece hoodie with drop shoulders"'
+          oninput="renderPrompts()"/>
+        <div class="product-hint">color + fit + material + notable detail — be specific</div>
+      </div>
+
+      <!-- PRESETS -->
+      <div class="presets-wrap">
+        <div class="presets-label"><span class="dot"></span>Style Presets — one click to 80% done</div>
+        <div class="preset-grid" id="preset-grid"></div>
+      </div>
+
+      <div id="sections-container"></div>
+
+    </div>
+  </div>
+
+  <!-- RIGHT: PREVIEW -->
+  <div class="right">
+    <div class="right-top">
+      <div class="right-title">OUTPUT</div>
+      <div class="word-count" id="word-count">— words</div>
+    </div>
+
+    <div class="prompts-wrap">
+      <div class="fmt-row">
+        <button class="fmt-btn active" onclick="switchFmt('para',this)">PARA</button>
+        <button class="fmt-btn" onclick="switchFmt('json',this)">JSON</button>
+      </div>
+
+      <div class="tab-nav" id="para-tabs" style="margin-top:10px;">
+        <button class="tab-btn active" onclick="switchTab(0, this)">Main</button>
+        <button class="tab-btn" onclick="switchTab(1, this)">3/4 Elevated</button>
+        <button class="tab-btn" onclick="switchTab(2, this)">Close-Up</button>
+        <button class="tab-btn" onclick="switchTab(3, this)">Wide</button>
+        <button class="tab-btn" onclick="switchTab(4, this)">Ground</button>
+        <button class="tab-btn" onclick="switchTab(5, this)">Overhead</button>
+      </div>
+      <div class="tab-nav" id="json-tabs" style="margin-top:10px; display:none;">
+        <button class="tab-btn active" onclick="switchJsonTab(0,this)">Main</button>
+        <button class="tab-btn" onclick="switchJsonTab(1,this)">3/4 Elevated</button>
+        <button class="tab-btn" onclick="switchJsonTab(2,this)">Close-Up</button>
+        <button class="tab-btn" onclick="switchJsonTab(3,this)">Wide</button>
+        <button class="tab-btn" onclick="switchJsonTab(4,this)">Ground</button>
+        <button class="tab-btn" onclick="switchJsonTab(5,this)">Overhead</button>
+      </div>
+
+      <div id="prompt-panels" style="margin-top:12px;"></div>
+
+      <div class="copy-row">
+        <button class="copy-one" id="copy-one-btn" onclick="copyOne()">Copy This</button>
+        <button class="copy-all" id="copy-all-btn" onclick="copyAll()" disabled>Copy All 4</button>
+      </div>
+    </div>
+
+    <div class="right-bottom">
+      <div class="filled-summary" id="filled-summary">Fill all 10 sections to generate prompts</div>
+      <div class="filled-bar-bg"><div class="filled-bar" id="filled-bar"></div></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// PRESETS
+// ─────────────────────────────────────────────
+const PRESETS = [
+  {
+    name: 'Dark Editorial',
+    desc: 'moody · exclusive · high contrast',
+    fills: {
+      s1: 'Editorial flat-lay photograph, medium format camera, high detail, natural color grading',
+      s3: 'deep charcoal stone surface',
+      s4: 'dark moody wall with soft ambient lighting',
+      s5: 'single directional studio strobe from upper left, sharp shadow edge',
+      s6: 'no props — product only, clean negative space',
+      s9: 'dark, moody, and editorial vibe',
+    }
+  },
+  {
+    name: 'Soft Feminine',
+    desc: 'airy · aspirational · warm light',
+    fills: {
+      s1: 'Shot on a Canon EOS R5, 50mm f/1.8, natural depth of field, slight grain, true-to-life color',
+      s3: 'beige linen fabric surface',
+      s4: 'clean minimalist white wall',
+      s5: 'soft morning sunlight through the window with natural light falloff across the surface',
+      s6: 'a large mirror reflecting the product and the room',
+      s9: 'bright, fresh, and clean aesthetic',
+    }
+  },
+  {
+    name: 'Urban Streetwear',
+    desc: 'raw · authentic · identity-driven',
+    fills: {
+      s1: 'Documentary-style photograph, 35mm f/2, handheld feel, natural light, raw grain',
+      s3: 'raw concrete floor with subtle texture',
+      s4: 'dark moody wall with soft ambient lighting',
+      s5: 'large ring light with soft diffusion directed at product',
+      s6: 'silver chain, black watch, and folded jeans',
+      s9: 'dark, moody, and editorial vibe',
+    }
+  },
+  {
+    name: 'Luxury Minimal',
+    desc: 'premium · clean · high-end',
+    fills: {
+      s1: 'Clean commercial product photography, 35mm, neutral color grade, sharp focus across full garment',
+      s3: 'white marble surface with natural veining',
+      s4: 'clean minimalist white wall',
+      s5: 'dual softbox setup, even fill with subtle shadow depth',
+      s6: 'no props — product only, clean negative space',
+      s9: 'aesthetic and minimalist feel',
+    }
+  },
+  {
+    name: 'Warm Casual',
+    desc: 'cozy · lifestyle · approachable',
+    fills: {
+      s1: 'Film-style product shot, 50mm, slightly warm tone, natural grain, soft focus on background, sharp on fabric',
+      s3: 'beige linen fabric surface',
+      s4: 'aesthetic neutral-toned room',
+      s5: 'warm golden hour window light with visible light falloff and long soft shadows',
+      s6: 'books, a hat, and shoes',
+      s9: 'warm, cozy, and lifestyle-oriented feel',
+    }
+  },
+  {
+    name: 'Techwear Cold',
+    desc: 'futuristic · sharp · clinical',
+    fills: {
+      s1: 'Shot on a Sony A7R V, 90mm macro, ultra-fine detail, neutral color science, natural grain',
+      s3: 'black matte ceramic tile',
+      s4: 'raw concrete wall with subtle surface texture',
+      s5: 'bright diffused overhead lighting producing a soft cool atmosphere',
+      s6: 'no props — product only, clean negative space',
+      s9: 'clean and futuristic look',
+    }
+  },
+];
+
+// ─────────────────────────────────────────────
+// DATA
+// ─────────────────────────────────────────────
+
+const SECTIONS = [
+  {
+    id: 1, key: 's1',
+    title: 'Intent Declaration',
+    note: 'Camera body + lens + grain — sets photography mode',
+    options: [
+      { text: 'Shot on a Canon EOS R5, 50mm f/1.8, natural depth of field, slight grain, true-to-life color', trigger: 'trust' },
+      { text: 'DSLR product photograph, 85mm f/1.4, shallow depth of field, soft bokeh, true fabric texture visible', trigger: 'authority' },
+      { text: 'Editorial flat-lay photograph, medium format camera, high detail, natural color grading', trigger: 'premium feel' },
+      { text: 'Film-style product shot, 50mm, slightly warm tone, natural grain, soft focus on background, sharp on fabric', trigger: 'authenticity' },
+      { text: 'Clean commercial product photography, 35mm, neutral color grade, sharp focus across full garment', trigger: 'authority' },
+      { text: 'Shot on a Sony A7R V, 90mm macro, ultra-fine detail, neutral color science, natural grain', trigger: 'premium feel' },
+      { text: 'Cinematic product shot, anamorphic lens, slight lens flare, warm color grade, film grain', trigger: 'desire' },
+      { text: 'Documentary-style photograph, 35mm f/2, handheld feel, natural light, raw grain', trigger: 'authenticity' },
+    ]
+  },
+  {
+    id: 2, key: 's2',
+    title: 'Placement Style',
+    note: 'How the clothing sits in the scene',
+    options: [
+      { text: 'flat-lay style', trigger: 'authority' },
+      { text: 'styled flat-lay display', trigger: 'premium feel' },
+      { text: 'placed neatly and centered', trigger: 'trust' },
+      { text: 'arranged like a professional product photo', trigger: 'authority' },
+      { text: 'casually laid out with natural asymmetry', trigger: 'authenticity' },
+      { text: 'deliberately folded to show structure and volume', trigger: 'desire' },
+    ]
+  },
+  {
+    id: 3, key: 's3',
+    title: 'Surface / Base',
+    note: 'Texture directly under the product — match to fabric weight',
+    options: [
+      { text: 'dark gray furry carpet', trigger: 'comfort desire' },
+      { text: 'light gray furry carpet', trigger: 'comfort desire' },
+      { text: 'raw concrete floor with subtle texture', trigger: 'authenticity' },
+      { text: 'dark gray wooden floor with visible grain', trigger: 'identity signal' },
+      { text: 'white marble surface with natural veining', trigger: 'premium feel' },
+      { text: 'beige linen fabric surface', trigger: 'aspiration' },
+      { text: 'round grey carpet', trigger: 'comfort desire' },
+      { text: 'deep charcoal stone surface', trigger: 'exclusivity' },
+      { text: 'weathered oak wood with knots and visible grain', trigger: 'authenticity' },
+      { text: 'black matte ceramic tile', trigger: 'exclusivity' },
+    ]
+  },
+  {
+    id: 4, key: 's4',
+    title: 'Background & Wall',
+    note: 'Environment behind the product — must match product vibe',
+    options: [
+      { text: 'dark moody wall with soft ambient lighting', trigger: 'exclusivity' },
+      { text: 'clean minimalist white wall', trigger: 'authority' },
+      { text: 'modern white wall with blue LED lights at the bottom', trigger: 'novelty desire' },
+      { text: 'modern silver wall with dark red LED lights along the lower edge', trigger: 'novelty desire' },
+      { text: 'raw concrete wall with subtle surface texture', trigger: 'authenticity' },
+      { text: 'aesthetic neutral-toned room', trigger: 'aspiration' },
+      { text: 'deep charcoal wall with warm edge lighting', trigger: 'exclusivity' },
+      { text: 'muted sage green wall with natural light', trigger: 'identity signal' },
+      { text: 'review-style room with morning sunlight coming through the window', trigger: 'trust' },
+      { text: 'exposed brick wall with soft ambient light', trigger: 'authenticity' },
+    ]
+  },
+  {
+    id: 5, key: 's5',
+    title: 'Lighting Setup',
+    note: 'Matte fabrics → diffused. Shiny/satin → directional.',
+    options: [
+      { text: 'large ring light with soft diffusion directed at product', trigger: 'authority' },
+      { text: 'sunlight from a six-pane window casting soft directional shadows across fabric folds', trigger: 'trust' },
+      { text: 'soft morning sunlight through the window with natural light falloff across the surface', trigger: 'authenticity' },
+      { text: 'warm golden hour window light with visible light falloff and long soft shadows', trigger: 'aspiration' },
+      { text: 'bright diffused overhead lighting producing a soft cool atmosphere', trigger: 'authority' },
+      { text: 'natural diffused daylight, no harsh shadows', trigger: 'trust' },
+      { text: 'single directional studio strobe from upper left, sharp shadow edge', trigger: 'premium feel' },
+      { text: 'dual softbox setup, even fill with subtle shadow depth', trigger: 'authority' },
+      { text: 'dramatic side light from left, rim light catching fabric edges, deep shadow on opposite side', trigger: 'exclusivity' },
+      { text: 'split lighting — one side fully lit, opposite side in deep shadow, hard edge divide', trigger: 'desire' },
+      { text: 'soft even overhead diffusion, no directional shadow, full product coverage', trigger: 'authority' },
+    ]
+  },
+  {
+    id: 6, key: 's6',
+    title: 'Props & Accessories',
+    note: 'Lifestyle context — match to buyer identity',
+    options: [
+      { text: 'books, a hat, and shoes', trigger: 'identity signal' },
+      { text: 'a large mirror reflecting the product and the room', trigger: 'premium feel' },
+      { text: 'silver chain, black watch, and folded jeans', trigger: 'identity signal' },
+      { text: 'large decorative plant in a white pot with round stones', trigger: 'aspiration' },
+      { text: 'a laptop, a hat, and shoes', trigger: 'identity signal' },
+      { text: 'minimalist wall decorations leaning against the wall', trigger: 'aspiration' },
+      { text: 'aesthetic white bookshelf and a clothing rack', trigger: 'aspiration' },
+      { text: 'a pink LED clock displaying 17:30', trigger: 'novelty desire' },
+      { text: 'worn leather boots and a canvas tote bag', trigger: 'authenticity' },
+      { text: 'scuffed sneakers and a folded cap', trigger: 'identity signal' },
+      { text: 'a flower pot and folded textile beside the item', trigger: 'comfort desire' },
+      { text: 'no props — product only, clean negative space', trigger: 'premium feel' },
+      { text: 'minimalist single prop — one object, intentional placement beside the product', trigger: 'premium feel' },
+    ]
+  },
+  {
+    id: 7, key: 's7',
+    title: 'Fabric Type',
+    note: 'Determines realism language — be accurate',
+    isFabric: true,
+    options: [
+      { text: 'Cotton / Fleece', trigger: 'trust', realism: 'Natural cotton weave visible under light, soft irregular folds and creases where fabric rests, slight pilling texture on surface, fabric weight pulling it flat with relaxed edges.' },
+      { text: 'Satin / Silk / Glossy', trigger: 'desire', realism: 'Light reflecting off smooth satin surface with bright specular highlights, fluid drape with soft shadow pooling at natural fold points, fabric edge catching light.' },
+      { text: 'Denim', trigger: 'authenticity', realism: 'Visible denim weave and thread texture, natural fading along stress points, stiff structured silhouette with sharp fold lines, indigo color variation across surface.' },
+      { text: 'Knit / Sweater', trigger: 'comfort desire', realism: 'Individual knit loops visible in texture, soft irregular surface with light catching stitch patterns, fabric gently stretching at edges, cozy weight pulling it down.' },
+      { text: 'Linen / Chiffon', trigger: 'aspiration', realism: 'Visible woven texture with natural grain, slight wrinkles inherent to the fabric, matte surface with subtle color variation, relaxed natural drape.' },
+      { text: 'Polyester / Activewear', trigger: 'authority', realism: 'Smooth synthetic surface with slight sheen, clean sharp edges, subtle light reflection on stretched areas, technical fabric texture visible under direct light.' },
+      { text: 'Velvet', trigger: 'premium feel', realism: 'Deep pile surface catching light directionally, rich color variation as fabric shifts, soft crushed texture at fold points, luxurious weight pulling it flat.' },
+      { text: 'Leather / Faux Leather', trigger: 'exclusivity', realism: 'Surface sheen with natural gloss variation, visible grain or texture pattern, sharp structured edges, subtle reflection pooling on flat surfaces.' },
+    ]
+  },
+  {
+    id: 8, key: 's8',
+    title: 'Tech Specs',
+    note: 'Always 9:16 for TikTok',
+    options: [
+      { text: '9:16 aspect ratio, 4K Ultra HD resolution', trigger: 'authority' },
+      { text: '9:16 aspect ratio, 4K resolution', trigger: 'authority' },
+      { text: '9:16 aspect ratio, Ultra HD resolution', trigger: 'authority' },
+    ]
+  },
+  {
+    id: 9, key: 's9',
+    title: 'Mood Closer',
+    note: 'Overall vibe — must align with product and scene',
+    options: [
+      { text: 'dark, moody, and editorial vibe', trigger: 'exclusivity' },
+      { text: 'warm, cozy, and lifestyle-oriented feel', trigger: 'comfort desire' },
+      { text: 'clean and futuristic look', trigger: 'novelty desire' },
+      { text: 'bright, fresh, and clean aesthetic', trigger: 'desire' },
+      { text: 'aesthetic and minimalist feel', trigger: 'aspiration' },
+      { text: 'raw, authentic, and urban', trigger: 'authenticity' },
+      { text: 'premium and high-end editorial', trigger: 'premium feel' },
+      { text: 'soft, feminine, and aspirational', trigger: 'aspiration' },
+    ]
+  },
+  {
+    id: 10, key: 's10',
+    title: 'Anti-AI Strength',
+    note: 'How strongly to push realism over render',
+    options: [
+      { text: 'Do not make this look AI-generated. Avoid perfect symmetry, plastic-looking fabric, overly smooth surfaces, and studio-clean lighting. The fabric should have natural weight, real creases, and physical imperfections. This is a real photograph, not a render. Slight camera grain is acceptable and preferred.', trigger: 'trust' },
+      { text: 'Do not make this look AI-generated. Avoid plastic fabric and overly clean lighting. Natural weight, real creases, physical imperfections. Real photograph, not a render. Slight grain preferred.', trigger: 'trust' },
+      { text: 'Photograph only — no illustration, no render, no AI aesthetic. Real fabric physics, real grain, real imperfections. Shoot it like a photographer, not a renderer.', trigger: 'authenticity' },
+    ]
+  },
+];
+
+const ANTI_AI = `Do not make this look AI-generated. Avoid perfect symmetry, plastic-looking fabric, overly smooth surfaces, and studio-clean lighting. The fabric should have natural weight, real creases, and physical imperfections. This is a real photograph, not a render. Slight camera grain is acceptable and preferred.`;
+
+// Conflict rules: [keyA, keyB, message]
+const CONFLICTS = [
+  ['s4:dark moody wall', 's5:golden hour', 'Dark moody wall conflicts with golden hour lighting'],
+  ['s4:dark moody wall', 's5:morning sunlight', 'Dark moody wall conflicts with morning sunlight'],
+  ['s4:clean minimalist white wall', 's9:dark, moody', 'Clean white wall conflicts with dark moody mood'],
+  ['s4:aesthetic neutral-toned room', 's9:dark, moody', 'Neutral room conflicts with dark moody mood'],
+  ['s3:white marble', 's9:raw, authentic', 'Marble surface conflicts with raw/urban mood'],
+  ['s5:ring light', 's5:golden hour', 'Cannot combine ring light and golden hour'],
+  ['s4:LED lights', 's5:natural diffused', 'LED wall lights conflict with natural diffused daylight'],
+  ['s3:raw concrete', 's9:soft, feminine', 'Concrete surface conflicts with soft feminine mood'],
+  ['s4:clean minimalist white wall', 's5:dramatic side light', 'Clean white wall weakens ground level drama — consider a textured background'],
+  ['s3:white marble', 's9:raw, authentic', 'Smooth marble works against symmetrical raw compositions — consider a textured surface'],
+];
+
+// State
+const sel = {}; // key -> { text, trigger, realism? }
+let activeTab = 0;
+let activeMode = 'para';
+let activeJsonTab = 0;
+let activePreset = null;
+
+// ─────────────────────────────────────────────
+// PRESETS
+// ─────────────────────────────────────────────
+function renderPresets() {
+  const grid = document.getElementById('preset-grid');
+  grid.innerHTML = PRESETS.map((p, i) => `
+    <button class="preset-btn ${activePreset === i ? 'active' : ''}" onclick="loadPreset(${i})">
+      <span class="preset-name">${p.name}</span>
+      <span class="preset-desc">${p.desc}</span>
+    </button>
+  `).join('');
+}
+
+function loadPreset(idx) {
+  const p = PRESETS[idx];
+  // Clear only the sections this preset fills
+  Object.keys(p.fills).forEach(k => delete sel[k]);
+  // Apply preset fills — match text to actual option objects so trigger/realism come along
+  Object.entries(p.fills).forEach(([key, txt]) => {
+    const sec = SECTIONS.find(s => s.key === key);
+    if (!sec) return;
+    const opt = sec.options.find(o => o.text === txt);
+    if (opt) sel[key] = { text: opt.text, trigger: opt.trigger, realism: opt.realism || null };
+    else sel[key] = { text: txt, trigger: '', realism: null }; // fallback
+  });
+  activePreset = idx;
+  renderPresets();
+  renderSections();
+  checkConflicts();
+  renderPrompts();
+}
+
+// ─────────────────────────────────────────────
+// RENDER SECTIONS
+// ─────────────────────────────────────────────
+function renderSections() {
+  const container = document.getElementById('sections-container');
+  container.innerHTML = SECTIONS.map(sec => `
+    <div class="sec" id="sec-${sec.key}">
+      <div class="sec-head" onclick="toggleSec('${sec.key}')">
+        <span class="sec-num">${String(sec.id).padStart(2,'0')}</span>
+        <span class="sec-title">${sec.title}</span>
+        <span class="sec-badge" id="badge-${sec.key}">${sel[sec.key] ? '✓' : ''}</span>
+        <span class="sec-toggle">▾</span>
+      </div>
+      <div class="chips-wrap" id="chips-${sec.key}">
+        ${sec.options.map((opt, i) => `
+          <div class="chip ${sec.isFabric ? 'fabric-chip' : ''} ${sel[sec.key]?.text === opt.text ? 'active' : ''}"
+            onclick="pick('${sec.key}', ${i})">
+            ${opt.text.length > 55 ? opt.text.substring(0, 52) + '…' : opt.text}
+            <span class="chip-trigger">${opt.trigger}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  // Init progress dots
+  const dotsEl = document.getElementById('prog-dots');
+  dotsEl.innerHTML = SECTIONS.map((s,i) => `<div class="pdot" id="dot-${s.key}"></div>`).join('');
+
+  updateProgress();
+}
+
+function toggleSec(key) {
+  const sec = document.getElementById('sec-' + key);
+  sec.classList.toggle('collapsed');
+}
+
+// ─────────────────────────────────────────────
+// PICK
+// ─────────────────────────────────────────────
+function pick(key, idx) {
+  const sec = SECTIONS.find(s => s.key === key);
+  const opt = sec.options[idx];
+
+  if (sel[key]?.text === opt.text) {
+    delete sel[key];
+  } else {
+    sel[key] = { text: opt.text, trigger: opt.trigger, realism: opt.realism || null };
+    // Auto-collapse after pick
+    const secEl = document.getElementById('sec-' + key);
+    setTimeout(() => secEl.classList.add('collapsed'), 300);
+  }
+
+  // Re-render chips for this section only
+  const chipsEl = document.getElementById('chips-' + key);
+  chipsEl.innerHTML = sec.options.map((o, i) => `
+    <div class="chip ${sec.isFabric ? 'fabric-chip' : ''} ${sel[key]?.text === o.text ? 'active' : ''}"
+      onclick="pick('${key}', ${i})">
+      ${o.text.length > 55 ? o.text.substring(0, 52) + '…' : o.text}
+      <span class="chip-trigger">${o.trigger}</span>
+    </div>
+  `).join('');
+
+  updateBadge(key);
+  updateProgress();
+  checkConflicts();
+  activePreset = null;
+  renderPresets();
+  renderPrompts();
+}
+
+function updateBadge(key) {
+  const badge = document.getElementById('badge-' + key);
+  if (sel[key]) {
+    badge.textContent = '✓ ' + sel[key].trigger;
+    badge.classList.add('show');
+  } else {
+    badge.classList.remove('show');
+  }
+}
+
+function clearAll() {
+  Object.keys(sel).forEach(k => delete sel[k]);
+  [0,1,2,3,4,5].forEach(i => { varOverrides[i] = {}; });
+  activePreset = null;
+  renderPresets();
+  renderSections();
+  checkConflicts();
+  renderPrompts();
+}
+
+// ─────────────────────────────────────────────
+// PROGRESS
+// ─────────────────────────────────────────────
+function updateProgress() {
+  const count = Object.keys(sel).length;
+  const total = SECTIONS.length;
+
+  document.getElementById('prog-label').textContent = `${count} / ${total}`;
+  document.getElementById('filled-bar').style.width = `${(count/total)*100}%`;
+
+  const pct = Math.round((count/total)*100);
+  const summary = document.getElementById('filled-summary');
+  if (count === 0) summary.textContent = 'Fill all 10 sections to generate prompts';
+  else if (count < total) summary.textContent = `${total - count} section${total-count>1?'s':''} remaining`;
+  else summary.textContent = '✓ All sections filled — 4 prompts ready';
+
+  SECTIONS.forEach(s => {
+    const dot = document.getElementById('dot-' + s.key);
+    if (dot) dot.classList.toggle('filled', !!sel[s.key]);
+  });
+
+  const allFilled = count === total;
+  document.getElementById('copy-all-btn').disabled = !allFilled;
+}
+
+// ─────────────────────────────────────────────
+// CONFLICT CHECK
+// ─────────────────────────────────────────────
+function checkConflicts() {
+  const conflicts = [];
+  CONFLICTS.forEach(([a, b, msg]) => {
+    const [keyA, valA] = a.split(':');
+    const [keyB, valB] = b.split(':');
+    const textA = sel[keyA]?.text?.toLowerCase() || '';
+    const textB = sel[keyB]?.text?.toLowerCase() || '';
+    if (textA.includes(valA.toLowerCase()) && textB.includes(valB.toLowerCase())) {
+      conflicts.push(msg);
+    }
+  });
+
+  const box = document.getElementById('conflict-box');
+  const list = document.getElementById('conflict-list');
+  if (conflicts.length > 0) {
+    list.innerHTML = conflicts.map(c => `<div class="conflict-item">${c}</div>`).join('');
+    box.classList.add('show');
+  } else {
+    box.classList.remove('show');
+  }
+}
+
+// ─────────────────────────────────────────────
+// PROMPT ASSEMBLY
+// ─────────────────────────────────────────────
+const PH = (label) => `<span class="ph">[${label}]</span>`;
+
+function g(key, label) {
+  return sel[key] ? `<span class="hi">${sel[key].text}</span>` : PH(label);
+}
+function gRaw(key) { return sel[key]?.text || ''; }
+function gRealism() { return sel['s7']?.realism || ''; }
+
+function buildMainPrompt(raw = false) {
+  const s1 = raw ? gRaw('s1') : g('s1', 'camera language');
+  const s2 = raw ? gRaw('s2') : g('s2', 'placement style');
+  const s3 = raw ? gRaw('s3') : g('s3', 'surface');
+  const s4 = raw ? gRaw('s4') : g('s4', 'background');
+  const s5 = raw ? gRaw('s5') : g('s5', 'lighting');
+  const s6 = raw ? gRaw('s6') : g('s6', 'props');
+  const s8 = raw ? gRaw('s8') : g('s8', 'tech specs');
+  const s9 = raw ? gRaw('s9') : g('s9', 'mood');
+  const realism = raw ? gRealism() : (sel['s7'] ? `<span class="hi">${sel['s7'].realism}</span>` : PH('fabric realism — 2-3 sentences'));
+  const antiAI = raw ? gRaw('s10') : g('s10', 'anti-AI block');
+
+  if (raw) {
+    return `${s1}. Place the outfit in a ${s2} on a ${s3}. Background: ${s4}. Lighting: ${s5}. Props: ${s6}. Camera: top-down angle. ${gRealism()} ${s8}. Overall feel: ${s9}. ${gRaw('s10')}`;
+  }
+  return `${s1}. Place the outfit in a ${s2} on a ${s3}. Background: ${s4}. Lighting: ${s5}. Props: ${s6}. Camera: top-down angle. ${realism} ${s8}. Overall feel: ${s9}. ${antiAI}`;
+}
+
+function buildVariation1(raw = false) {
+  // 3/4 elevated — shadows to one side, props visible, wall enters frame
+  const s1 = raw ? gRaw('s1') : g('s1', 'camera language');
+  const s2 = raw ? gRaw('s2') : g('s2', 'placement style');
+  const s3 = raw ? gRaw('s3') : g('s3', 'surface');
+  const s4 = raw ? gRaw('s4') : g('s4', 'background');
+  const s6 = raw ? gRaw('s6') : g('s6', 'props');
+  const s8 = raw ? gRaw('s8') : g('s8', 'tech specs');
+  const s9 = raw ? gRaw('s9') : g('s9', 'mood');
+  const realism = raw ? gRealism() : (sel['s7'] ? `<span class="hi">${sel['s7'].realism}</span>` : PH('fabric realism'));
+  const antiAI = raw ? gRaw('s10') : g('s10', 'anti-AI block');
+
+  if (raw) {
+    return `${s1}. ${s2 ? s2.charAt(0).toUpperCase() + s2.slice(1) : ''} on ${s3}, camera positioned at 45° elevated angle to one side. Background: ${s4} visible behind the scene. Lighting: main light source angled from upper left, soft directional shadow falling across surface and fabric folds. Props: ${s6} fully visible in frame. ${gRealism()} ${s8}. Overall feel: ${s9}. ${gRaw('s10')}`;
+  }
+  return `${s1}. ${s2} on ${s3}, camera positioned at 45° elevated angle to one side. Background: ${s4} visible behind the scene. Lighting: main light source angled from upper left, soft directional shadow falling across surface and fabric folds. Props: ${s6} fully visible in frame. ${realism} ${s8}. Overall feel: ${s9}. ${antiAI}`;
+}
+
+function buildVariation2(raw = false) {
+  // Close-up detail — tight, directional, no props
+  const s1 = raw ? gRaw('s1') : g('s1', 'camera language');
+  const s3 = raw ? gRaw('s3') : g('s3', 'surface');
+  const s8 = raw ? gRaw('s8') : g('s8', 'tech specs');
+  const s9 = raw ? gRaw('s9') : g('s9', 'mood');
+  const realism = raw ? gRealism() : (sel['s7'] ? `<span class="hi">${sel['s7'].realism}</span>` : PH('fabric realism'));
+  const antiAI = raw ? gRaw('s10') : g('s10', 'anti-AI block');
+  const macroNote = raw ? 'extreme close-up, macro lens, razor-thin depth of field' : '<span class="hi">extreme close-up, macro lens, razor-thin depth of field</span>';
+
+  if (raw) {
+    return `${s1}, extreme close-up, macro lens, razor-thin depth of field. Tight close-up of key fabric detail filling the frame — texture, weave, stitching, or print in sharp focus. Background: softly blurred ${s3} and ambient shadow. Lighting: tight directional light from upper right revealing surface detail, texture depth, and thread structure. No props — fabric surface is the full composition. ${gRealism()} ${s8}. Overall feel: premium texture detail, ${s9}. ${gRaw('s10')}`;
+  }
+  return `${s1}, ${macroNote}. Tight close-up of key fabric detail filling the frame — texture, weave, stitching, or print in sharp focus. Background: softly blurred ${s3} and ambient shadow. Lighting: tight directional light from upper right revealing surface detail, texture depth, and thread structure. No props — fabric surface is the full composition. ${realism} ${s8}. Overall feel: premium texture detail, ${s9}. ${antiAI}`;
+}
+
+function buildVariation3(raw = false) {
+  // Wide establishing — full scene, even ambient, all props visible
+  const s1 = raw ? gRaw('s1') : g('s1', 'camera language');
+  const s2 = raw ? gRaw('s2') : g('s2', 'placement style');
+  const s3 = raw ? gRaw('s3') : g('s3', 'surface');
+  const s4 = raw ? gRaw('s4') : g('s4', 'background');
+  const s6 = raw ? gRaw('s6') : g('s6', 'props');
+  const s8 = raw ? gRaw('s8') : g('s8', 'tech specs');
+  const s9 = raw ? gRaw('s9') : g('s9', 'mood');
+  const realism = raw ? gRealism() : (sel['s7'] ? `<span class="hi">${sel['s7'].realism}</span>` : PH('fabric realism'));
+  const antiAI = raw ? gRaw('s10') : g('s10', 'anti-AI block');
+
+  if (raw) {
+    return `${s1}. ${s2 ? s2.charAt(0).toUpperCase() + s2.slice(1) : ''} on ${s3}, camera pulled back for full product and full room in frame. Background: ${s4} fully visible, room atmosphere complete. Lighting: even ambient fill across the entire scene, soft natural shadows, no single hot spot. Props: ${s6} and full environment visible. ${gRealism()} ${s8}. Overall feel: ${s9}, aspirational lifestyle context. ${gRaw('s10')}`;
+  }
+  return `${s1}. ${s2} on ${s3}, camera pulled back for full product and full room in frame. Background: ${s4} fully visible, room atmosphere complete. Lighting: even ambient fill across the entire scene, soft natural shadows, no single hot spot. Props: ${s6} and full environment visible. ${realism} ${s8}. Overall feel: ${s9}, aspirational lifestyle context. ${antiAI}`;
+}
+
+function buildVariation4(raw = false) {
+  // Ground level — camera at surface height, product in lower frame, background dominates
+  const s1 = raw ? gRaw('s1') : g('s1', 'camera language');
+  const s2 = raw ? gRaw('s2') : g('s2', 'placement style');
+  const s3 = raw ? gRaw('s3') : g('s3', 'surface');
+  const s4 = raw ? gRaw('s4') : g('s4', 'background');
+  const s5 = raw ? gRaw('s5') : g('s5', 'lighting');
+  const s6 = raw ? gRaw('s6') : g('s6', 'props');
+  const s8 = raw ? gRaw('s8') : g('s8', 'tech specs');
+  const s9 = raw ? gRaw('s9') : g('s9', 'mood');
+  const realism = raw ? gRealism() : (sel['s7'] ? `<span class="hi">${sel['s7'].realism}</span>` : PH('fabric realism'));
+  const antiAI = raw ? gRaw('s10') : g('s10', 'anti-AI block');
+
+  if (raw) {
+    return `${s1}. ${s2 ? s2.charAt(0).toUpperCase() + s2.slice(1) : ''} on ${s3}, camera positioned at ground level — lens at surface height, product filling the lower frame, ${s4} rising behind it. Lighting: dramatic side light from left, rim light catching fabric edges, deep shadow on opposite side. Props: ${s6} visible at ground level. ${gRealism()} ${s8}. Overall feel: ${s9}, raw editorial perspective. ${gRaw('s10')}`;
+  }
+  return `${s1}. ${s2} on ${s3}, camera positioned at ground level — ${`<span class="hi">lens at surface height, product filling the lower frame</span>`}, ${s4} rising behind it. Lighting: dramatic side light from left, rim light catching fabric edges, deep shadow on opposite side. Props: ${s6} visible at ground level. ${realism} ${s8}. Overall feel: ${s9}, raw editorial perspective. ${antiAI}`;
+}
+
+function buildVariation5(raw = false) {
+  // Overhead flat symmetrical — true birds-eye, centered, no props
+  const s1 = raw ? gRaw('s1') : g('s1', 'camera language');
+  const s2 = raw ? gRaw('s2') : g('s2', 'placement style');
+  const s3 = raw ? gRaw('s3') : g('s3', 'surface');
+  const s4 = raw ? gRaw('s4') : g('s4', 'background');
+  const s8 = raw ? gRaw('s8') : g('s8', 'tech specs');
+  const s9 = raw ? gRaw('s9') : g('s9', 'mood');
+  const realism = raw ? gRealism() : (sel['s7'] ? `<span class="hi">${sel['s7'].realism}</span>` : PH('fabric realism'));
+  const antiAI = raw ? gRaw('s10') : g('s10', 'anti-AI block');
+
+  if (raw) {
+    return `${s1}. ${s2 ? s2.charAt(0).toUpperCase() + s2.slice(1) : ''} on ${s3}, camera directly overhead — true birds-eye view, product perfectly centered, equal negative space on all four sides. Background: ${s4} framing the composition symmetrically. Lighting: soft even overhead diffusion, no directional shadow, no hot spot — product is the only focal point. No props — clean symmetrical composition. ${gRealism()} ${s8}. Overall feel: ${s9}, editorial precision. ${gRaw('s10')}`;
+  }
+  return `${s1}. ${s2} on ${s3}, ${`<span class="hi">camera directly overhead — true birds-eye view, product perfectly centered, equal negative space on all four sides</span>`}. Background: ${s4} framing the composition symmetrically. Lighting: soft even overhead diffusion, no directional shadow, no hot spot — product is the only focal point. No props — clean symmetrical composition. ${realism} ${s8}. Overall feel: ${s9}, editorial precision. ${antiAI}`;
+}
+
+// ─────────────────────────────────────────────
+// JSON BUILDERS
+// ─────────────────────────────────────────────
+function getProduct() {
+  return document.getElementById('product-input')?.value.trim() || null;
+}
+
+// Per-variant overrides: index → { lighting, props }
+const varOverrides = { 0: {}, 1: {}, 2: {}, 3: {}, 4: {}, 5: {} };
+
+// Default auto values per variant (before any override)
+const VAR_DEFAULTS = [
+  { // MAIN
+    lighting: () => gRaw('s5') || null,
+    props:    () => gRaw('s6') || null,
+  },
+  { // 3/4 Elevated
+    lighting: () => gRaw('s5') ? gRaw('s5') + ', angled from upper left — directional shadow falling across surface and fabric folds' : null,
+    props:    () => gRaw('s6') || null,
+  },
+  { // Close-Up
+    lighting: () => gRaw('s5') ? 'tight directional light from upper right revealing surface detail, thread structure, and texture depth' : null,
+    props:    () => 'none — fabric detail is the full composition',
+  },
+  { // Wide
+    lighting: () => gRaw('s5') ? 'even ambient fill across the entire scene, soft natural shadows, no single hot spot' : null,
+    props:    () => gRaw('s6') || null,
+  },
+  { // Ground Level
+    lighting: () => 'dramatic side light from left, rim light catching fabric edges, deep shadow on opposite side',
+    props:    () => gRaw('s6') || null,
+  },
+  { // Overhead Symmetrical
+    lighting: () => 'soft even overhead diffusion, no directional shadow, no hot spot — product is the only focal point',
+    props:    () => 'none — clean symmetrical composition',
+  },
+];
+
+const VAR_CAMERA = [
+  'top-down angle',
+  '45° elevated angle to one side',
+  'extreme close-up, macro lens, razor-thin depth of field',
+  'pulled back — full product and full scene in frame',
+  'ground level — lens at surface height, product filling the lower frame',
+  'directly overhead — true birds-eye, product perfectly centered',
+];
+
+function buildVarObj(idx) {
+  const ov = varOverrides[idx];
+  const def = VAR_DEFAULTS[idx];
+  const product = getProduct();
+  return {
+    style: "product flat-lay photography",
+    ...(product ? { product } : {}),
+    intent:          gRaw('s1') || null,
+    placement:       gRaw('s2') || null,
+    surface:         gRaw('s3') || null,
+    background:      gRaw('s4') || null,
+    lighting:        ov.lighting !== undefined ? ov.lighting : def.lighting(),
+    props:           ov.props    !== undefined ? ov.props    : def.props(),
+    camera_angle:    VAR_CAMERA[idx],
+    fabric_realism:  gRealism() || null,
+    tech_specs:      gRaw('s8') || null,
+    mood:            gRaw('s9') || null,
+    anti_ai:         gRaw('s10') || null,
+  };
+}
+
+const JSON_VARS = [
+  { label: 'MAIN — Top Down' },
+  { label: 'VAR 1 — 3/4 Elevated' },
+  { label: 'VAR 2 — Close-Up Detail' },
+  { label: 'VAR 3 — Wide Establishing' },
+  { label: 'VAR 4 — Ground Level' },
+  { label: 'VAR 5 — Overhead Symmetrical' },
+];
+
+function syntaxHL(raw) {
+  return raw
+    .replace(/("[\w_]+")\s*:/g, '<span class="jk">$1</span>:')
+    .replace(/:\s*("(?:[^"\\]|\\.)*")/g, ': <span class="jv">$1</span>')
+    .replace(/:\s*(null)/g, ': <span class="jp">$1</span>');
+}
+
+function buildSingleVarRaw(idx) { return JSON.stringify(buildVarObj(idx), null, 2); }
+function buildAllVarsRaw() {
+  return JSON_VARS.map((jv, i) => `// ${jv.label}\n${JSON.stringify(buildVarObj(i), null, 2)}`).join('\n\n');
+}
+
+// ── OVERRIDE PICK ──
+function pickOverride(varIdx, field, value, el) {
+  const ov = varOverrides[varIdx];
+  if (ov[field] === value) {
+    delete ov[field]; // toggle off → back to auto
+  } else {
+    ov[field] = value;
+  }
+  // Re-render just this panel's override chips + JSON
+  renderJsonPanel(varIdx);
+}
+
+function resetOverride(varIdx, field) {
+  delete varOverrides[varIdx][field];
+  renderJsonPanel(varIdx);
+}
+
+function renderJsonPanel(idx) {
+  const panel = document.getElementById('jpanel-' + idx);
+  if (!panel) return;
+
+  const lightingOpts = (SECTIONS.find(s => s.key === 's5')?.options || []);
+  const propsOpts    = (SECTIONS.find(s => s.key === 's6')?.options || []);
+  const ov = varOverrides[idx];
+  const def = VAR_DEFAULTS[idx];
+
+  const activeLight = ov.lighting !== undefined ? ov.lighting : def.lighting();
+  const activeProps = ov.props    !== undefined ? ov.props    : def.props();
+  const lightIsOverridden = ov.lighting !== undefined;
+  const propsIsOverridden = ov.props    !== undefined;
+
+  const lightChips = lightingOpts.map((o, i) => `
+    <button class="ov-chip ${activeLight === o.text ? 'active' : ''}"
+      onclick="pickOverrideByIdx(${idx},'lighting','s5',${i})">
+      ${o.text.length > 42 ? o.text.substring(0,39) + '…' : o.text}
+    </button>
+  `).join('');
+
+  const propsChips = [
+    ...propsOpts.map((o, i) => `
+      <button class="ov-chip ${activeProps === o.text ? 'active' : ''}"
+        onclick="pickOverrideByIdx(${idx},'props','s6',${i})">
+        ${o.text.length > 42 ? o.text.substring(0,39) + '…' : o.text}
+      </button>
+    `),
+    `<button class="ov-chip ${activeProps === 'none — fabric detail is the full composition' ? 'active' : ''}"
+      onclick="pickOverrideNone(${idx})">
+      none (fabric only)
+    </button>`
+  ].join('');
+
+  panel.innerHTML = `
+    <div class="angle-tag">${JSON_VARS[idx].label}</div>
+    <div class="json-box"><div class="json-text">${syntaxHL(buildSingleVarRaw(idx))}</div></div>
+    <div class="override-wrap">
+      <div class="override-row">
+        <div class="override-label">
+          <span>Override <span class="ov-key">lighting</span></span>
+          ${lightIsOverridden ? `<button class="ov-reset" onclick="resetOverride(${idx},'lighting')">↺ reset to auto</button>` : ''}
+        </div>
+        <div class="override-chips">${lightChips}</div>
+      </div>
+      <div class="override-row">
+        <div class="override-label">
+          <span>Override <span class="ov-key">props</span></span>
+          ${propsIsOverridden ? `<button class="ov-reset" onclick="resetOverride(${idx},'props')">↺ reset to auto</button>` : ''}
+        </div>
+        <div class="override-chips">${propsChips}</div>
+      </div>
+    </div>
+  `;
+}
+
+function pickOverrideByIdx(varIdx, field, sectionKey, optIdx) {
+  const sec = SECTIONS.find(s => s.key === sectionKey);
+  const value = sec?.options[optIdx]?.text;
+  if (!value) return;
+  const ov = varOverrides[varIdx];
+  if (ov[field] === value) delete ov[field];
+  else ov[field] = value;
+  renderJsonPanel(varIdx);
+}
+
+function pickOverrideNone(varIdx) {
+  const value = 'none — fabric detail is the full composition';
+  const ov = varOverrides[varIdx];
+  if (ov.props === value) delete ov.props;
+  else ov.props = value;
+  renderJsonPanel(varIdx);
+}
+
+// ─────────────────────────────────────────────
+// RENDER PROMPTS
+// ─────────────────────────────────────────────
+const ANGLE_LABELS = ['MAIN — Top Down', 'VARIATION 1 — 3/4 Elevated', 'VARIATION 2 — Close-Up Detail', 'VARIATION 3 — Wide Establishing', 'VARIATION 4 — Ground Level', 'VARIATION 5 — Overhead Symmetrical'];
+const builders = [buildMainPrompt, buildVariation1, buildVariation2, buildVariation3, buildVariation4, buildVariation5];
+
+function renderPrompts() {
+  const panel = document.getElementById('prompt-panels');
+  const hasAny = Object.keys(sel).length > 0 || !!getProduct();
+
+  // Tab visibility
+  document.getElementById('para-tabs').style.display = activeMode === 'para' ? 'flex' : 'none';
+  document.getElementById('json-tabs').style.display  = activeMode === 'json' ? 'flex' : 'none';
+
+  // Word count visibility
+  const wcEl = document.getElementById('word-count');
+  wcEl.style.display = activeMode === 'para' ? 'block' : 'none';
+
+  // Copy button labels
+  const copyOneBtn = document.getElementById('copy-one-btn');
+  const copyAllBtn = document.getElementById('copy-all-btn');
+  if (activeMode === 'json') {
+    copyOneBtn.textContent = 'Copy This JSON';
+    copyAllBtn.textContent = 'Copy All 6';
+    copyAllBtn.disabled = false;
+  } else {
+    copyOneBtn.textContent = 'Copy This';
+    copyAllBtn.textContent = 'Copy All 6';
+    const allFilled = Object.keys(sel).length === SECTIONS.length;
+    copyAllBtn.disabled = !allFilled;
+  }
+
+  if (!hasAny) {
+    panel.innerHTML = `<div class="empty-state"><div class="empty-icon">📐</div>Start picking options<br>or choose a preset<br>to build your prompts</div>`;
+    wcEl.textContent = '— words'; wcEl.className = 'word-count';
+    return;
+  }
+
+  if (activeMode === 'para') {
+    panel.innerHTML = ANGLE_LABELS.map((label, i) => `
+      <div class="prompt-panel" id="panel-${i}" style="display:${i === activeTab ? 'block' : 'none'}">
+        <div class="angle-tag">${label}</div>
+        <div class="prompt-display"><div class="prompt-text">${builders[i](false)}</div></div>
+      </div>
+    `).join('');
+    const raw = builders[activeTab](true);
+    const wc = raw.trim().split(/\s+/).filter(Boolean).length;
+    wcEl.textContent = `${wc} words`;
+    wcEl.className = 'word-count ' + (wc > 150 ? 'over' : wc >= 80 ? 'ok' : '');
+
+  } else {
+    panel.innerHTML = JSON_VARS.map((jv, i) => `
+      <div class="json-panel" id="jpanel-${i}" style="display:${i === activeJsonTab ? 'block' : 'none'}"></div>
+    `).join('');
+    JSON_VARS.forEach((_, i) => renderJsonPanel(i));
+  }
+}
+
+function switchFmt(mode, btn) {
+  activeMode = mode;
+  document.querySelectorAll('.fmt-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderPrompts();
+}
+
+function switchTab(idx, btn) {
+  activeTab = idx;
+  document.querySelectorAll('#para-tabs .tab-btn').forEach((b,i) => b.classList.toggle('active', i === idx));
+  document.querySelectorAll('.prompt-panel').forEach((p,i) => p.style.display = i === idx ? 'block' : 'none');
+  const raw = builders[idx](true);
+  const wc = raw.trim().split(/\s+/).filter(Boolean).length;
+  const wcEl = document.getElementById('word-count');
+  wcEl.textContent = `${wc} words`;
+  wcEl.className = 'word-count ' + (wc > 150 ? 'over' : wc >= 80 ? 'ok' : '');
+}
+
+function switchJsonTab(idx, btn) {
+  activeJsonTab = idx;
+  document.querySelectorAll('#json-tabs .tab-btn').forEach((b,i) => b.classList.toggle('active', i === idx));
+  document.querySelectorAll('.json-panel').forEach((p,i) => p.style.display = i === idx ? 'block' : 'none');
+}
+
+// ─────────────────────────────────────────────
+// COPY
+// ─────────────────────────────────────────────
+function copyOne() {
+  const text = activeMode === 'json'
+    ? buildSingleVarRaw(activeJsonTab)
+    : builders[activeTab](true).replace(/<[^>]+>/g, '').trim();
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copy-one-btn');
+    const orig = btn.textContent;
+    btn.textContent = '✓ Copied';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+function copyAll() {
+  const text = activeMode === 'json'
+    ? buildAllVarsRaw()
+    : ANGLE_LABELS.map((label, i) => `[${label}]\n${builders[i](true)}`).join('\n\n').replace(/<[^>]+>/g, '').trim();
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copy-all-btn');
+    btn.textContent = '✓ ALL COPIED';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy All 6'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+renderPresets();
+renderSections();
+renderPrompts();
+</script>
+</body>
+</html>
